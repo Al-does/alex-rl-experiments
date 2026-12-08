@@ -15,33 +15,42 @@ from experiments.belief_quotient_persistent_nuisance_jax_temp15_2026_11.shared i
 STUDY = "plan_random_pomdp_jax_temp15_ctx32_2026_12"
 ARCHITECTURE = "transformer"
 CONTEXT_LEN = 32
-ENVIRONMENT = json.loads((Path(__file__).with_name("environment.json")).read_text())
-DIRECTIONS = np.asarray(ENVIRONMENT["plan_relevant"]["directions"])
+CONDITIONS = ("random_1", "random_14")
 
 
-def random_process():
-    reward = np.asarray(ENVIRONMENT["reward"])
-    return make_process(ENVIRONMENT["initial"], ENVIRONMENT["transitions"], ENVIRONMENT["emission"],
-                        reward, reward[None])
+def environment(condition):
+    if condition not in CONDITIONS:
+        raise ValueError(f"unknown condition {condition!r}; defined: {CONDITIONS}")
+    return json.loads(Path(__file__).with_name(f"environment_{condition}.json").read_text())
 
 
-def plan_targets(belief):
-    coordinates = np.asarray(belief) @ DIRECTIONS.T
-    return {"belief": belief, **{f"y{k + 1}": coordinates[:, k:k + 1] for k in range(len(DIRECTIONS))}}
+def random_process(env):
+    reward = np.asarray(env["reward"])
+    return make_process(env["initial"], env["transitions"], env["emission"], reward, reward[None])
 
 
-def run_condition(context, *, condition="random_1", architecture=ARCHITECTURE):
-    if condition != "random_1" or architecture != ARCHITECTURE:
-        raise ValueError("only random_1 with the transformer is defined")
-    process = random_process()
+def plan_targets_for(env):
+    directions = np.asarray(env["plan_relevant"]["directions"])
+
+    def targets(belief):
+        coordinates = np.asarray(belief) @ directions.T
+        return {"belief": belief, **{f"y{k + 1}": coordinates[:, k:k + 1] for k in range(len(directions))}}
+    return targets
+
+
+def run_condition(context, *, condition, architecture=ARCHITECTURE):
+    if architecture != ARCHITECTURE:
+        raise ValueError("only the transformer is defined")
+    env = environment(condition)
+    process = random_process(env)
     config = replace(train_config(context.smoke, TOTAL_ENV_STEPS),
                      entropy_schedule=ENTROPY_SCHEDULE, temperature=TEMPERATURE)
     spec = replace(model_spec(architecture, process), context_len=CONTEXT_LEN)
     return run_study(
         context, study=STUDY, condition=condition, architecture=architecture, process=process,
-        spec=spec, config=config, targets=plan_targets, representation="residual",
-        recipe_extra={"environment": ENVIRONMENT["description"],
-                      "plan_relevant": ENVIRONMENT["plan_relevant"],
+        spec=spec, config=config, targets=plan_targets_for(env), representation="residual",
+        recipe_extra={"environment": env["description"],
+                      "plan_relevant": env["plan_relevant"],
                       "reward": "pre-transition state reward r[s]",
                       "representation": "pre_final_layer_norm"},
     )
