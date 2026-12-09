@@ -15,6 +15,13 @@ pre-final-LayerNorm residual against the exact filtered belief and the four
 plan-relevant coordinates `y_k = b v_k` (`environment_random_<seed>.json` -> `plan_relevant`).
 Probe R^2 is linear accessibility, not causal use. Smoke outputs stay in `.smoke/`.
 
+The archived transformer runs here and GRU runs in `plan_random_pomdp_gru_2026_12`
+keep final metrics in Git's `condition_summary.json`: use `training` for the last
+batch and `final_checkpoint` for greedy policy and held-out probe metrics.
+For checkpoint trajectories, fetch the original JSON from the
+`full_probe_summary.bucket` and `full_probe_summary.key` in that file and verify
+it against `full_probe_summary.sha256` before reading `checkpoint_reports`.
+
 ```bash
 uv run --group jax pytest -q tests/test_plan_random_pomdp.py
 uv run --group jax rl-harness experiments.plan_random_pomdp_jax_temp15_ctx32_2026_12.random_1_transformer.experiment --smoke --hardware-profile cpu --no-upload-artifacts
