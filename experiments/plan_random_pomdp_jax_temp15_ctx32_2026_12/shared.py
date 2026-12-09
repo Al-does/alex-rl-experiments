@@ -38,7 +38,7 @@ def plan_targets_for(env):
     return targets
 
 
-def run_condition(context, *, condition, architecture=ARCHITECTURE):
+def run_condition(context, *, condition, architecture=ARCHITECTURE, trainer=None, recipe_extra=None):
     if architecture != ARCHITECTURE:
         raise ValueError("only the transformer is defined")
     env = environment(condition)
@@ -46,11 +46,14 @@ def run_condition(context, *, condition, architecture=ARCHITECTURE):
     config = replace(train_config(context.smoke, TOTAL_ENV_STEPS),
                      entropy_schedule=ENTROPY_SCHEDULE, temperature=TEMPERATURE)
     spec = replace(model_spec(architecture, process), context_len=CONTEXT_LEN)
+    kwargs = {"trainer": trainer} if trainer is not None else {}
     return run_study(
         context, study=STUDY, condition=condition, architecture=architecture, process=process,
         spec=spec, config=config, targets=plan_targets_for(env), representation="residual",
         recipe_extra={"environment": env["description"],
                       "plan_relevant": env["plan_relevant"],
                       "reward": "pre-transition state reward r[s]",
-                      "representation": "pre_final_layer_norm"},
+                      "representation": "pre_final_layer_norm",
+                      **(recipe_extra or {})},
+        **kwargs,
     )
