@@ -162,7 +162,13 @@ def surrogate_loss(spec, config, params, batch, entropy_coeff):
 
 
 def make_iteration(spec, process, config: TrainConfig, optimizer, *,
-                   loss_fn=surrogate_loss, prepare_batch=None):
+                   loss_fn=surrogate_loss, prepare_batch=None, summarize_info=None):
+    """``summarize_info`` maps the per-(epoch, minibatch) info tree to the logged
+    metrics; the default keeps the last minibatch of the last epoch."""
+
+    if summarize_info is None:
+        summarize_info = partial(jax.tree_util.tree_map, lambda a: a[-1, -1])
+
     def update(params, opt_state, batch, entropy_coeff, key):
         n = config.num_envs
         size = n // config.num_minibatches
@@ -184,7 +190,7 @@ def make_iteration(spec, process, config: TrainConfig, optimizer, *,
         (params, opt_state), info = jax.lax.scan(
             epoch, (params, opt_state), jax.random.split(key, config.num_epochs)
         )
-        return params, opt_state, jax.tree_util.tree_map(lambda a: a[-1, -1], info)
+        return params, opt_state, summarize_info(info)
 
     @jax.jit
     def iteration(params, opt_state, key, entropy_coeff):
