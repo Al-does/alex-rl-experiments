@@ -19,3 +19,12 @@ Probe R^2 is linear accessibility, not causal use. Smoke outputs stay in `.smoke
 uv run --group jax pytest -q tests/test_plan_random_pomdp.py
 uv run --group jax rl-harness experiments.plan_random_pomdp_jax_temp15_ctx32_2026_12.random_1_transformer.experiment --smoke --hardware-profile cpu --no-upload-artifacts
 ```
+
+`random_14_posbase_dualclip_transformer` is the seed-43 gate for the eps02
+`*_posbase_dualclip` reruns: `random_14_posbase_transformer` plus dual clipping for
+negative advantages, s = max(min(A*r, A*clip(r, .8, 1.2)), 3*A), cap fixed at 3
+(shared `posbase_dualclip.py` from the eps02 ladder study; recorded under
+`recipe_extra.posbase_dualclip`). Pass: final reward/step > 0.432 and no
+iteration-to-iteration reward/step drop above 1%.
+`tests/test_plan_random_pomdp.py::test_baseline_advantages_bit_identical` hashes
+float bytes and fails on macOS CPU even on the unmodified branch.
