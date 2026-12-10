@@ -1,4 +1,7 @@
 from hashlib import sha256
+import json
+from pathlib import Path
+import re
 from unittest.mock import patch
 
 import jax.numpy as jnp
@@ -6,6 +9,7 @@ import numpy as np
 import pytest
 
 from experiments.belief_quotient_history_jax_2026_11.reinforce import standardized_advantages
+from experiments.belief_quotient_history_jax_2026_11.continuation import locate_parent_run
 from experiments.belief_quotient_persistent_nuisance_eps02_jax_temp15_2026_11 import shared as ladder
 from experiments.belief_quotient_persistent_nuisance_jax_2026_11 import shared as ladder_base
 from experiments.plan_random_pomdp_jax_temp15_ctx32_2026_12 import shared
@@ -84,3 +88,29 @@ def test_posbase_recipe_matches_baseline_except_advantages():
     assert "advantage_baseline" not in baseline["recipe_extra"]
     assert posbase["trainer"] is experiment_14_posbase.positional_trainer
     assert "trainer" not in baseline
+
+
+@pytest.mark.parametrize(("study", "leaf"), [
+    (shared.STUDY, "random_1_transformer"),
+    (shared.STUDY, "random_14_transformer"),
+    ("plan_random_pomdp_gru_2026_12", "random_14_gru128"),
+])
+def test_archived_results_keep_final_metrics_and_full_b2_reference(study, leaf):
+    leaf_dir = Path(__file__).resolve().parents[1] / "experiments" / study / leaf
+    for seed in (42, 43, 44):
+        parent = locate_parent_run(leaf_dir, study=study, seed=seed)
+        run = leaf_dir / "results" / parent["run_id"]
+        summary = json.loads((run / "condition_summary.json").read_text())
+        final = summary["final_checkpoint"]
+        last_batch = json.loads((run / "training_curves.jsonl").read_text().splitlines()[-1])
+        reference = summary["full_probe_summary"]
+
+        assert "checkpoint_reports" not in summary
+        assert summary["seed"] == seed
+        assert final["checkpoint_step"] == last_batch["env_steps"] == parent["final_step"]
+        assert summary["training"]["final_episode_return_mean"] == last_batch["episode_return_mean"]
+        assert final["policy_mode"] == "greedy"
+        assert set(final["probe_r_squared"]) == {"belief", "y1", "y2", "y3", "y4"}
+        assert reference["bucket"] == parent["b2_bucket"]
+        assert reference["key"] == f"{parent['b2_prefix']}/compact-results/condition_summary.json"
+        assert re.fullmatch(r"[0-9a-f]{64}", reference["sha256"])
