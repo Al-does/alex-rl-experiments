@@ -28,7 +28,11 @@ RECIPE_EXTRA = {
 
 
 def run(context):
-    env = environment(CONDITION)
+    return run_condition(context, condition=CONDITION)
+
+
+def run_condition(context, *, condition):
+    env = environment(condition)
     process = random_process(env)
     config = replace(
         train_config(context.smoke, TOTAL_ENV_STEPS),
@@ -40,7 +44,7 @@ def run(context):
     return run_study(
         context,
         study=STUDY,
-        condition=CONDITION,
+        condition=condition,
         architecture=ARCHITECTURE,
         process=process,
         spec=model_spec(ARCHITECTURE, process),

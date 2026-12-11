@@ -15,13 +15,15 @@ from experiments.belief_quotient_persistent_nuisance_jax_temp15_2026_11.shared i
 STUDY = "plan_random_pomdp_jax_temp15_ctx32_2026_12"
 ARCHITECTURE = "transformer"
 CONTEXT_LEN = 32
-CONDITIONS = ("random_1", "random_14")
 
 
 def environment(condition):
-    if condition not in CONDITIONS:
-        raise ValueError(f"unknown condition {condition!r}; defined: {CONDITIONS}")
-    return json.loads(Path(__file__).with_name(f"environment_{condition}.json").read_text())
+    """``environment_<condition>.json`` beside this file; ``make_environment.py`` installs new ones."""
+
+    path = Path(__file__).with_name(f"environment_{condition}.json")
+    if not path.is_file():
+        raise ValueError(f"unknown condition {condition!r}: no {path.name}")
+    return json.loads(path.read_text())
 
 
 def random_process(env):

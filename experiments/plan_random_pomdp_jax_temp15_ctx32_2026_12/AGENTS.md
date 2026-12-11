@@ -35,3 +35,35 @@ negative advantages, s = max(min(A*r, A*clip(r, .8, 1.2)), 3*A), cap fixed at 3
 iteration-to-iteration reward/step drop above 1%.
 `tests/test_plan_random_pomdp.py::test_baseline_advantages_bit_identical` hashes
 float bytes and fails on macOS CPU even on the unmodified branch.
+
+## Installing another environment (`make_environment.py`)
+
+```bash
+uv run --group jax python -m experiments.plan_random_pomdp_jax_temp15_ctx32_2026_12.make_environment NAME PLAIN.json
+```
+
+`PLAIN.json` has `transitions[a][s][s']`, `emission[s'][o]`, `reward[s]` (same conventions as
+`random_14`; any number of actions). The command writes `environment_NAME.json` and the leaf pair
+`NAME_posbase_dualclip_transformer` (here) and `NAME_gru128_posbase_dualclip`
+(`plan_random_pomdp_gru_2026_12`); both reuse the `random_14` posbase-dualclip recipes and differ only
+in the environment. It refuses to overwrite without `--force`. `ring4_placeholder` is a four-action
+test environment (five-state ring), not a research condition.
+
+`plan_relevant` comes from the same solver call as `random_14` (`plan_belief.py` is a verbatim copy of
+deep-beliefs `experiments/plan_relevant_beliefs/plan_belief.py`); regenerating `random_14` reproduces
+the stored sigma, returns and regrets to 1e-12 and the directions up to sign. New files add reference
+values: `optimal_return`, `constant_return` (discounted, gamma 0.99, from the first belief) and
+`reward_per_step` in the units of the logs. `training_episode` is the mean over all 1,024 steps
+(compare with `reward_per_step` in `training_curves.jsonl`; `episode_return_mean` is 1,024 times
+that); `greedy_evaluation` drops the first 64 steps (compare with
+`checkpoint_reports[-1].policy.reward_per_step` in `condition_summary.json`). Share of the gap
+closed = `(agent - best_constant) / (solver - best_constant)`. `solver` is the point-based
+discounted-optimal policy on the exact belief, not a certified upper bound. The whole block is copied
+into each run's `resolved_recipe.json`.
+
+Remote queues call a module, because Vast drops `--run` values containing shell loops:
+
+```bash
+python -m experiments.plan_random_pomdp_jax_temp15_ctx32_2026_12.seed_queue --leaf NAME_posbase_dualclip_transformer --seeds 42
+uv run --group jax pytest -q tests/test_plan_random_pomdp_environments.py
+```
