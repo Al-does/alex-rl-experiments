@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from experiments.belief_quotient_history_jax_2026_11.continuation import load_parent_checkpoint
 from experiments.belief_quotient_history_jax_2026_11.env import make_process
 from experiments.belief_quotient_history_jax_2026_11.shared import model_spec, train_config
 from experiments.belief_quotient_history_jax_2026_11.training import run_study
@@ -40,7 +41,11 @@ def plan_targets_for(env):
     return targets
 
 
-def run_condition(context, *, condition, architecture=ARCHITECTURE, trainer=None, recipe_extra=None):
+def run_condition(context, *, condition, architecture=ARCHITECTURE, trainer=None, recipe_extra=None,
+                  continue_from_leaf=None):
+    """``continue_from_leaf`` names a leaf of this study: its completed run of the same seed is restored
+    from the final checkpoint and trained for another ``TOTAL_ENV_STEPS`` (parameters only; Adam restarts)."""
+
     if architecture != ARCHITECTURE:
         raise ValueError("only the transformer is defined")
     env = environment(condition)
@@ -49,6 +54,9 @@ def run_condition(context, *, condition, architecture=ARCHITECTURE, trainer=None
                      entropy_schedule=ENTROPY_SCHEDULE, temperature=TEMPERATURE)
     spec = replace(model_spec(architecture, process), context_len=CONTEXT_LEN)
     kwargs = {"trainer": trainer} if trainer is not None else {}
+    if continue_from_leaf is not None:
+        kwargs["continue_from"] = load_parent_checkpoint(
+            context, parent_leaf_dir=Path(__file__).with_name(continue_from_leaf), study=STUDY, spec=spec)
     return run_study(
         context, study=STUDY, condition=condition, architecture=architecture, process=process,
         spec=spec, config=config, targets=plan_targets_for(env), representation="residual",

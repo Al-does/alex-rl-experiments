@@ -157,3 +157,25 @@ def test_seed_queue_resolves_both_studies_and_rejects_unknown_leaves():
         "harness.cli", "m", "--seed", "42", "--upload-artifacts"]
     with pytest.raises(SystemExit):
         seed_queue.leaf_module("no_such_leaf")
+
+
+def test_continuation_leaf_repeats_the_parent_recipe_from_its_checked_in_run():
+    from experiments.belief_quotient_history_jax_2026_11.continuation import locate_parent_run
+
+    parent_leaf = "ring4_k30_p40_d20_posbase_dualclip_transformer"
+    restored = {"params": object(), "step_offset": 2_012_217_344, "parent": {"run_id": "p"}}
+    context = SimpleNamespace(smoke=False, seed=42)
+    with (patch.object(shared, "run_study", side_effect=lambda _, **kwargs: kwargs),
+          patch.object(shared, "load_parent_checkpoint", return_value=restored) as load):
+        ours, ref = leaf(f"{parent_leaf}_cont4b").run(context), leaf(parent_leaf).run(context)
+    assert load.call_args.kwargs["parent_leaf_dir"].name == parent_leaf
+    assert load.call_args.kwargs["study"] == shared.STUDY and load.call_args.kwargs["spec"] == ref["spec"]
+    assert ours.pop("continue_from") is restored and "continue_from" not in ref
+    assert set(ours) == set(ref)
+    for key in ("study", "condition", "architecture", "config", "spec", "representation", "trainer",
+                "recipe_extra"):
+        assert ours[key] == ref[key]
+    found = locate_parent_run(load.call_args.kwargs["parent_leaf_dir"], study=shared.STUDY, seed=42)
+    assert found["run_id"] == "20261211T213840Z-1585d797"
+    assert found["final_step"] == 2_012_217_344 and found["b2_prefix"]
+    assert seed_queue.leaf_module(f"{parent_leaf}_cont4b").endswith(f"{parent_leaf}_cont4b.experiment")
