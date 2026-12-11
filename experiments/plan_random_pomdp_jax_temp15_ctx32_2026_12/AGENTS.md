@@ -67,3 +67,17 @@ Remote queues call a module, because Vast drops `--run` values containing shell 
 python -m experiments.plan_random_pomdp_jax_temp15_ctx32_2026_12.seed_queue --leaf NAME_posbase_dualclip_transformer --seeds 42
 uv run --group jax pytest -q tests/test_plan_random_pomdp_environments.py
 ```
+
+## Continuing a finished run (`*_cont4b`)
+
+`ring4_k30_p40_d20_posbase_dualclip_transformer_cont4b` passes `continue_from_leaf=` to
+`shared.run_condition`, which uses `belief_quotient_history_jax_2026_11.continuation` like the eps02
+`cont4b` study: it finds the parent leaf's single completed checked-in run of the same seed, fetches
+its final `step_<N>.npz` (local `artifacts/` or the B2 prefix in the parent's `run_manifest.json`;
+needs B2 credentials, also in smoke runs) and trains another `TOTAL_ENV_STEPS` with the unchanged
+recipe. Only parameters are checkpointed, so Adam moments restart from zero at the join; the learning
+rate and entropy coefficient are constant, and the per-iteration random keys continue after the
+parent's. `env_steps` and `checkpoint_step` are absolute (2,012,217,344 to 4,024,434,688) while
+`iteration` restarts at 1; the first checkpoint report (`is_restored: true`) re-probes the restored
+parameters, and `continued_from` in `resolved_recipe.json` and `condition_summary.json` names the
+parent run.
