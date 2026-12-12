@@ -70,7 +70,8 @@ uv run --group jax pytest -q tests/test_plan_random_pomdp_environments.py
 
 ## Continuing a finished run (`*_cont4b`)
 
-`ring4_k30_p40_d20_posbase_dualclip_transformer_cont4b` passes `continue_from_leaf=` to
+`ring4_k30_p40_d20_posbase_dualclip_transformer_cont4b` and
+`ring4_k40_p45_d20_posbase_dualclip_transformer_cont4b` pass `continue_from_leaf=` to
 `shared.run_condition`, which uses `belief_quotient_history_jax_2026_11.continuation` like the eps02
 `cont4b` study: it finds the parent leaf's single completed checked-in run of the same seed, fetches
 its final `step_<N>.npz` (local `artifacts/` or the B2 prefix in the parent's `run_manifest.json`;

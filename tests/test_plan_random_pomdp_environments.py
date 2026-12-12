@@ -159,10 +159,13 @@ def test_seed_queue_resolves_both_studies_and_rejects_unknown_leaves():
         seed_queue.leaf_module("no_such_leaf")
 
 
-def test_continuation_leaf_repeats_the_parent_recipe_from_its_checked_in_run():
+@pytest.mark.parametrize("parent_leaf, parent_run_id", [
+    ("ring4_k30_p40_d20_posbase_dualclip_transformer", "20261211T213840Z-1585d797"),
+    ("ring4_k40_p45_d20_posbase_dualclip_transformer", "20261211T223700Z-560b17d7"),
+])
+def test_continuation_leaf_repeats_the_parent_recipe_from_its_checked_in_run(parent_leaf, parent_run_id):
     from experiments.belief_quotient_history_jax_2026_11.continuation import locate_parent_run
 
-    parent_leaf = "ring4_k30_p40_d20_posbase_dualclip_transformer"
     restored = {"params": object(), "step_offset": 2_012_217_344, "parent": {"run_id": "p"}}
     context = SimpleNamespace(smoke=False, seed=42)
     with (patch.object(shared, "run_study", side_effect=lambda _, **kwargs: kwargs),
@@ -176,6 +179,6 @@ def test_continuation_leaf_repeats_the_parent_recipe_from_its_checked_in_run():
                 "recipe_extra"):
         assert ours[key] == ref[key]
     found = locate_parent_run(load.call_args.kwargs["parent_leaf_dir"], study=shared.STUDY, seed=42)
-    assert found["run_id"] == "20261211T213840Z-1585d797"
+    assert found["run_id"] == parent_run_id
     assert found["final_step"] == 2_012_217_344 and found["b2_prefix"]
     assert seed_queue.leaf_module(f"{parent_leaf}_cont4b").endswith(f"{parent_leaf}_cont4b.experiment")
